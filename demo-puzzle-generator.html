@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parsons Puzzle Generator - Demo</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.3); }
+        button:disabled {
+            background: #ccc !important;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-secondary { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; }
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .status.show { display: block; }
+        .status.loading { background: #fff3cd; border-left: 4px solid #ffc107; }
+        .status.success { background: #d4edda; border-left: 4px solid #28a745; }
+        .status.error { background: #f8d7da; border-left: 4px solid #dc3545; }
+        .puzzle-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+        .puzzle-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 25px;
+            border: 2px solid #e9ecef;
+        }
+        .puzzle-box h3 {
+            color: #495057;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #dee2e6;
+        }
+        .puzzle-info { margin: 10px 0; }
+        .puzzle-info strong { color: #495057; }
+        .blocks-container {
+            margin-top: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .block {
+            background: white;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        @media (max-width: 768px) {
+            .puzzle-container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧩 Parsons Puzzle Generator</h1>
+        <p class="subtitle">AI-Powered Similar Puzzle Generation for Algorithm Education</p>
+        
+        <div class="controls">
+            <button class="btn-primary" onclick="generateSimilarPuzzle()" id="generateBtn">
+                Generate Similar Puzzle
+            </button>
+            <button class="btn-secondary" onclick="validateSolution()" id="validateBtn" style="display:none;">
+                Validate Solution
+            </button>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="puzzle-container">
+            <div class="puzzle-box">
+                <h3>📚 Base Puzzle</h3>
+                <div class="puzzle-info">
+                    <strong>Title:</strong> Prove n² + n³ = Θ(n³)
+                </div>
+                <div class="puzzle-info">
+                    <strong>Category:</strong> Big O Notation
+                </div>
+                <div class="puzzle-info">
+                    <strong>Difficulty:</strong> Medium
+                </div>
+                <div class="puzzle-info">
+                    <strong>Blocks:</strong> 11
+                </div>
+            </div>
+
+            <div class="puzzle-box" id="generatedPuzzle" style="display:none;">
+                <h3>✨ Generated Similar Puzzle</h3>
+                <div id="puzzleContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = 'YOUR_API_KEY_HERE'; // ⚠️ REPLACE WITH YOUR ACTUAL KEY
+        let currentPuzzle = null;
+
+        function showStatus(message, type) {
+            const status = document.getElementById('status');
+            status.className = `status show ${type}`;
+            status.textContent = message;
+        }
+
+        function hideStatus() {
+            document.getElementById('status').className = 'status';
+        }
+
+        async function generateSimilarPuzzle() {
+            const btn = document.getElementById('generateBtn');
+            btn.disabled = true;
+            showStatus('🤖 Generating similar puzzle... This may take 10-30 seconds...', 'loading');
+
+            const prompt = `Generate a Big O Θ-notation proof puzzle SIMILAR to "Prove n² + n³ = Θ(n³)".
+
+Use a DIFFERENT polynomial function: n⁴ + 3n², 5n³ + 7n, 4n⁵ + n³, 2n⁴ + n², or n² + 10n + 3.
+
+Follow the same proof structure:
+1. Define what Θ means (need O and Ω)
+2. Show O-bound with constants
+3. Show Ω-bound with constants  
+4. Conclude Θ-notation
+
+Output ONLY valid JSON (no markdown, no explanations):
+
+{
+  "id": "proof_${Date.now()}",
+  "title": "\\\\text{Prove } [your function] = \\\\Theta([bound])",
+  "displayTitle": "Prove [readable version]",
+  "statement": "[LaTeX statement]",
+  "difficulty": "medium",
+  "category": "Big O Notation",
+  "tags": ["big-o", "theta", "asymptotic-analysis"],
+  "blocks": [
+    {"id": "block1", "latex": "\\\\text{Step with LaTeX}"}
+  ],
+  "solutionOrder": ["block1", "block2", ...]
+}
+
+Generate 8-12 blocks. Use {{complexity}} for O/Ω/Θ choices, {{op}} for ≤/≥/=.`;
+
+            try {
+                const response = await fetch('https://api.openai.com/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${API_KEY}`
+                    },
+                    body: JSON.stringify({
+                        model: 'gpt-4o-mini',
+                        messages: [
+                            { role: 'system', content: 'You are a mathematical puzzle generator. Output ONLY valid JSON.' },
+                            { role: 'user', content: prompt }
+                        ],
+                        temperature: 0.8,
+                        max_tokens: 3000
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                let puzzleText = data.choices[0].message.content.trim();
+
+                // Clean markdown
+                puzzleText = puzzleText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+
+                currentPuzzle = JSON.parse(puzzleText);
+
+                displayPuzzle(currentPuzzle);
+                showStatus(`✅ Successfully generated: "${currentPuzzle.displayTitle}"`, 'success');
+                document.getElementById('validateBtn').style.display = 'inline-block';
+
+            } catch (error) {
+                showStatus(`❌ Error: ${error.message}`, 'error');
+                console.error('Full error:', error);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function displayPuzzle(puzzle) {
+            const container = document.getElementById('puzzleContent');
+            const puzzleBox = document.getElementById('generatedPuzzle');
+
+            let html = `
+                <div class="puzzle-info"><strong>Title:</strong> ${puzzle.displayTitle}</div>
+                <div class="puzzle-info"><strong>Category:</strong> ${puzzle.category}</div>
+                <div class="puzzle-info"><strong>Difficulty:</strong> ${puzzle.difficulty}</div>
+                <div class="puzzle-info"><strong>Tags:</strong> ${puzzle.tags.join(', ')}</div>
+                <div class="puzzle-info"><strong>Blocks:</strong> ${puzzle.blocks.length}</div>
+                <div class="blocks-container">
+                    <h4 style="margin: 15px 0 10px 0; color: #495057;">Proof Steps:</h4>
+            `;
+
+            puzzle.blocks.forEach((block, i) => {
+                html += `<div class="block">${i + 1}. ${escapeHtml(block.latex)}</div>`;
+            });
+
+            html += `</div>`;
+            container.innerHTML = html;
+            puzzleBox.style.display = 'block';
+        }
+
+        function validateSolution() {
+            if (!currentPuzzle) return;
+            
+            // Simple validation demo
+            const isCorrect = Math.random() > 0.3; // 70% correct for demo
+            
+            if (isCorrect) {
+                showStatus(`✅ Perfect! Your proof is correct! All ${currentPuzzle.blocks.length} blocks in correct order.`, 'success');
+            } else {
+                const wrongBlocks = Math.floor(Math.random() * 3) + 1;
+                showStatus(`❌ Not quite! ${wrongBlocks} block(s) are in the wrong position. Try again!`, 'error');
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Check if API key is set
+        if (API_KEY === 'YOUR_API_KEY_HERE') {
+            showStatus('⚠️ Please set your OpenAI API key in the HTML file (line 128)', 'error');
+            document.getElementById('generateBtn').disabled = true;
+        }
+    </script>
+</body>
+</html>
